@@ -340,9 +340,9 @@ public sealed class McpBridge(EditorState state, JsBridge js, ExportService expo
     /// <see cref="PreviewWait"/>; then busy.</summary>
     private async Task<WireMessage?> WaitForDragAsync(WireCall call, CancellationToken ct)
     {
-        for (var waited = TimeSpan.Zero; state.History.InPreview && waited < PreviewWait; waited += TimeSpan.FromMilliseconds(50))
+        for (var waited = TimeSpan.Zero; state.InPreview && waited < PreviewWait; waited += TimeSpan.FromMilliseconds(50))
             await Task.Delay(50, ct);
-        return state.History.InPreview ? Error(call, WireError.Busy, "The user is dragging something in the editor. Try again in a moment.") : null;
+        return state.InPreview ? Error(call, WireError.Busy, "The user is dragging something in the editor. Try again in a moment.") : null;
     }
 
     private ToolContext Context(Project project) => new(project)
@@ -350,8 +350,8 @@ public sealed class McpBridge(EditorState state, JsBridge js, ExportService expo
         Areas = state.Areas,
         CardBounds = state.CardBounds(),
         FileName = state.FileName,
-        UndoLabel = state.History.UndoLabel,
-        UndoArgs = state.History.UndoArgs,
+        UndoLabel = state.UndoLabel,
+        UndoArgs = state.UndoArgs,
     };
 
     /// <summary>Asks the user once per tab session; null when the call may go on, else the error to answer.</summary>
@@ -402,9 +402,9 @@ public sealed class McpBridge(EditorState state, JsBridge js, ExportService expo
     /// <summary>undo_last: the top undo step, only when it is the assistant's (the tool checked; the user may have acted since).</summary>
     private WireResult UndoLast(WireCall call, ToolOutcome outcome)
     {
-        if (state.History.UndoLabel is not { } label || !McpTools.IsAssistantStep(label))
+        if (state.UndoLabel is not { } label || !McpTools.IsAssistantStep(label))
             return Wire.Result(call.CallId, "The last step in the editor isn't the assistant's: the user changed something since. Nothing was undone.", isError: true);
-        var shown = l[label, [.. state.History.UndoArgs]];
+        var shown = state.UndoArgs.Count > 0 ? l[label, [.. state.UndoArgs]] : l[label];
         state.Undo();
         state.Notify(l["Undone: {0}", shown]);
         return Wire.Result(call.CallId, outcome.Text.Length > 0 ? outcome.Text : $"Undid “{shown}”.");

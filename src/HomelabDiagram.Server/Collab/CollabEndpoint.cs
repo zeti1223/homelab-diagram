@@ -15,14 +15,17 @@ namespace HomelabDiagram.Server.Collab;
 public sealed record CollabSettings(bool Hosted, string? Token, string DataDir)
 {
     public const string TokenVariable = "HOMELAB_COLLAB_TOKEN";
+    public const string EditTokenVariable = "HOMELAB_EDIT_TOKEN";
     public const string DataDirVariable = "HOMELAB_DATA_DIR";
 
     public bool Enabled => Hosted && Token is not null;
 
-    public static CollabSettings From(IConfiguration config, bool hosted) => new(
-        hosted,
-        config[TokenVariable] is { Length: >= 16 } t ? t : null,
-        config[DataDirVariable] is { Length: > 0 } d ? d : "data");
+    public static CollabSettings From(IConfiguration config, bool hosted)
+    {
+        var token = config[EditTokenVariable] is { Length: >= 16 } et ? et
+            : config[TokenVariable] is { Length: >= 16 } ct ? ct : null;
+        return new(hosted, token, config[DataDirVariable] is { Length: > 0 } d ? d : "data");
+    }
 }
 
 /// <summary>
@@ -35,10 +38,11 @@ public sealed class CollabHost : IDisposable
     private const int QueueLimit = 2000;
     private static readonly TimeSpan HelloTimeout = TimeSpan.FromSeconds(10);
 
-    private sealed class Conn(Peer peer, WebSocket socket)
+    private sealed class Conn(Peer peer, WebSocket socket, bool canEdit)
     {
         public Peer Peer { get; set; } = peer;
         public WebSocket Socket { get; } = socket;
+        public bool CanEdit { get; } = canEdit;
         public Channel<string> Out { get; } = Channel.CreateBounded<string>(new BoundedChannelOptions(QueueLimit) { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
     }
 
@@ -63,6 +67,39 @@ public sealed class CollabHost : IDisposable
         _hub = new CollabHub { Load = _store.Load, Save = (name, project, _) => _store.Save(name, project) };
     }
 
+    public const string DefaultRoom = "diagram";
+
+    public bool TokenMatches(string? candidate) =>
+        _settings.Token is { } token && McpSettings.TokenMatches(candidate, token);
+
+    public (string Json, long Rev) GetSharedSnapshot()
+    {
+        var room = _hub.Open(DefaultRoom, null)!;
+        return room.Snapshot();
+    }
+
+    public long ReplaceSharedDiagram(HomelabDiagram.Core.Model.Project project)
+    {
+        var room = _hub.Open(DefaultRoom, null)!;
+        var state = _states.GetOrAdd(room, r => new RoomState(r));
+        lock (state.Gate)
+        {
+            var rev = room.Reset(project);
+            var json = HomelabDiagram.Core.Model.ProjectJson.Serialize(project);
+            foreach (var c in state.Conns.ToList())
+            {
+                Enqueue(state, c, CollabWire.Write(new CollabSnapshot
+                {
+                    Rev = rev,
+                    Project = json,
+                    Peers = [],
+                    You = c.Peer,
+                }));
+            }
+            return rev;
+        }
+    }
+
     public void Dispose() => _store.Dispose();
 
     /// <summary>Serve one editor's socket until it closes.</summary>
@@ -82,26 +119,27 @@ public sealed class CollabHost : IDisposable
                 await FailAsync(socket, versionError ? CollabError.VersionMismatch : CollabError.BadRequest, "the first message must be hello", ct);
                 return;
             }
-            if (_settings.Token is not { } token || !McpSettings.TokenMatches(hello.Token, token))
+            var canEdit = false;
+            if (!string.IsNullOrEmpty(hello.Token))
             {
-                await FailAsync(socket, CollabError.Unauthorized, "wrong or missing token", ct);
-                return;
+                if (!TokenMatches(hello.Token))
+                {
+                    await FailAsync(socket, CollabError.Unauthorized, "wrong token", ct);
+                    return;
+                }
+                canEdit = true;
             }
-            var room = hello.ClientId.Length is > 0 and <= 64 && hello.Name.Length <= 64 ? _hub.Open(hello.Room, hello.Seed) : null;
+            var roomName = string.IsNullOrWhiteSpace(hello.Room) ? DefaultRoom : hello.Room;
+            var room = hello.ClientId.Length is > 0 and <= 64 ? _hub.Open(roomName, hello.Seed) : null;
             if (room is null)
             {
-                await FailAsync(socket, CollabError.BadRequest, "invalid room name, client id or diagram", ct);
+                await FailAsync(socket, CollabError.BadRequest, "invalid client id or diagram", ct);
                 return;
             }
-            var peer = room.Join(hello.ClientId, hello.Name.Length == 0 ? "Guest" : hello.Name);
-            if (peer is null)
-            {
-                await FailAsync(socket, CollabError.RoomFull, $"{CollabRoom.MaxPeers} people are already in this room", ct);
-                return;
-            }
+            var peer = new Peer { ClientId = hello.ClientId, Name = canEdit ? "Editor" : "Viewer", Color = "#58a6ff" };
 
             state = _states.GetOrAdd(room, r => new RoomState(r));
-            conn = new Conn(peer, socket);
+            conn = new Conn(peer, socket, canEdit);
             writer = Task.Run(() => WriteLoopAsync(conn, ct), CancellationToken.None);
             lock (state.Gate)
             {
@@ -113,8 +151,7 @@ public sealed class CollabHost : IDisposable
                 }
                 state.Conns.Add(conn);
                 var (json, rev) = room.Snapshot();
-                Enqueue(state, conn, CollabWire.Write(new CollabSnapshot { Rev = rev, Project = json, Peers = room.Peers, You = peer }));
-                Broadcast(state, new CollabPeers { Peers = room.Peers });
+                Enqueue(state, conn, CollabWire.Write(new CollabSnapshot { Rev = rev, Project = json, Peers = [], You = peer }));
             }
 
             while (socket.State == WebSocketState.Open)
@@ -125,6 +162,11 @@ public sealed class CollabHost : IDisposable
                 switch (m)
                 {
                     case CollabOp op:
+                        if (!conn.CanEdit)
+                        {
+                            Enqueue(state, conn, CollabWire.Write(new CollabRejected { OpId = op.OpId, Error = "read-only viewer" }));
+                            break;
+                        }
                         lock (state.Gate)
                         {
                             var applied = room.Apply(op.Command);
@@ -133,10 +175,6 @@ public sealed class CollabHost : IDisposable
                             else
                                 Enqueue(state, conn, CollabWire.Write(new CollabRejected { OpId = op.OpId, Error = applied.Error ?? "refused" }));
                         }
-                        break;
-                    case CollabPresence p:
-                        room.SetPresence(peer.ClientId, p.Selection, p.X, p.Y);
-                        lock (state.Gate) Broadcast(state, new CollabPeers { Peers = room.Peers });
                         break;
                 }
             }
@@ -148,10 +186,7 @@ public sealed class CollabHost : IDisposable
             {
                 lock (state.Gate)
                 {
-                    // the editor may already have come back on a new socket under the same id: then the room keeps it
-                    var stillHere = state.Conns.Remove(conn) && state.Conns.All(c => c.Peer.ClientId != conn.Peer.ClientId);
-                    if (stillHere) state.Room.Leave(conn.Peer.ClientId);
-                    Broadcast(state, new CollabPeers { Peers = state.Room.Peers });
+                    state.Conns.Remove(conn);
                 }
                 conn.Out.Writer.TryComplete();
             }
@@ -252,6 +287,36 @@ public static class CollabEndpoint
     public static void MapHomelabCollab(this WebApplication app, CollabSettings settings)
     {
         if (!settings.Enabled) return;
+        app.MapGet("/api/diagram", (CollabHost host) =>
+        {
+            var (json, rev) = host.GetSharedSnapshot();
+            return Results.Ok(new { rev, project = json });
+        });
+        app.MapPost("/api/diagram/unlock", async (HttpContext ctx, CollabHost host) =>
+        {
+            using var doc = await System.Text.Json.JsonDocument.ParseAsync(ctx.Request.Body, cancellationToken: ctx.RequestAborted);
+            var token = doc.RootElement.TryGetProperty("token", out var t) ? t.GetString() : null;
+            return host.TokenMatches(token) ? Results.Ok(new { ok = true }) : Results.Unauthorized();
+        });
+        app.MapPut("/api/diagram", async (HttpContext ctx, CollabHost host) =>
+        {
+            var auth = ctx.Request.Headers.Authorization.ToString();
+            var token = auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ? auth[7..].Trim() : null;
+            if (!host.TokenMatches(token)) return Results.Unauthorized();
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
+            var body = await reader.ReadToEndAsync(ctx.RequestAborted);
+            if (body.Length > CollabWire.MaxCommandLength) return Results.BadRequest();
+            try
+            {
+                var project = HomelabDiagram.Core.Model.ProjectJson.Deserialize(body);
+                var rev = host.ReplaceSharedDiagram(project);
+                return Results.Ok(new { rev });
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return Results.BadRequest();
+            }
+        });
         app.Map(CollabWire.SocketPath, async (HttpContext ctx, CollabHost host) =>
         {
             if (!ctx.WebSockets.IsWebSocketRequest)

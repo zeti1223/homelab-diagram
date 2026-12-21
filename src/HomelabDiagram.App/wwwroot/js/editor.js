@@ -1348,3 +1348,83 @@ export function rectOf(selector) {
   const r = document.querySelector(selector)?.getBoundingClientRect();
   return r ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom } : null;
 }
+
+// ---------------------------------------------------------------- shared diagram (viewer + secret-code unlock)
+
+const EDIT_TOKEN_KEY = 'homelab-diagram.edit-token';
+let collab = null;
+
+function storedEditToken() {
+  try { return localStorage.getItem(EDIT_TOKEN_KEY); } catch { return null; }
+}
+
+export async function collabConfig() {
+  let cfg;
+  try {
+    const r = await fetch('api/config', { cache: 'no-store' });
+    cfg = r.ok && (r.headers.get('content-type') ?? '').includes('json') ? await r.json() : null;
+  } catch { return null; }
+  if (cfg?.collab !== true) return null;
+  return { enabled: true, token: storedEditToken() };
+}
+
+export function collabSaveToken(token) {
+  try {
+    if (token) localStorage.setItem(EDIT_TOKEN_KEY, token);
+  } catch { /* storage blocked */ }
+}
+
+export function collabClearToken() {
+  try { localStorage.removeItem(EDIT_TOKEN_KEY); } catch { /* storage blocked */ }
+}
+
+export function collabConnect(dotnetRef) {
+  collabDisconnect();
+  collab = { ref: dotnetRef, ws: null, delay: 1000, timer: 0, paused: false, open: null };
+  const open = () => {
+    collab.timer = 0;
+    if (collab.paused || collab.ws) return;
+    let ws;
+    try { ws = new WebSocket(new URL('ws/collab', document.baseURI).href.replace(/^http/, 'ws')); } catch { return; }
+    collab.ws = ws;
+    ws.onopen = () => { collab.delay = 1000; collab.ref.invokeMethodAsync('OnCollabOpen'); };
+    ws.onmessage = e => { if (typeof e.data === 'string') collab.ref.invokeMethodAsync('OnCollabMessage', e.data); };
+    ws.onclose = () => {
+      if (collab?.ws !== ws) return;
+      collab.ws = null;
+      collab.ref.invokeMethodAsync('OnCollabClosed');
+      if (collab.paused) return;
+      collab.timer = setTimeout(open, collab.delay);
+      collab.delay = Math.min(collab.delay * 2, 15000);
+    };
+  };
+  collab.open = open;
+  open();
+}
+
+export function collabReconnect() {
+  if (!collab) return;
+  clearTimeout(collab.timer);
+  collab.paused = false;
+  collab.delay = 1000;
+  const old = collab.ws;
+  collab.ws = null;
+  old?.close();
+  collab.open?.();
+}
+
+export function collabDisconnect() {
+  if (!collab) return;
+  collab.paused = true;
+  clearTimeout(collab.timer);
+  const old = collab.ws;
+  collab.ws = null;
+  old?.close();
+  collab = null;
+}
+
+export function collabSend(text) {
+  if (collab?.ws?.readyState !== WebSocket.OPEN) return false;
+  collab.ws.send(text);
+  return true;
+}

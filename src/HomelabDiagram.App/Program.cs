@@ -15,6 +15,7 @@ builder.Services.AddScoped<IconService>();
 builder.Services.AddScoped<ExportService>();
 builder.Services.AddScoped<ProjectFiles>();
 builder.Services.AddScoped<McpBridge>();
+builder.Services.AddScoped<CollabService>();
 
 var host = builder.Build();
 var js = host.Services.GetRequiredService<Microsoft.JSInterop.IJSRuntime>();

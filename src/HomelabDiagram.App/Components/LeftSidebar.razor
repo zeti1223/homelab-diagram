@@ -5,7 +5,8 @@
         {
             @foreach (var (key, label) in Tabs)
             {
-                <button type="button" role="tab" class="tab @(Tab == key ? "active" : null)" aria-selected="@(Tab == key ? "true" : "false")"
+                if (ReadOnly && key == "add") continue;
+                <button type="button" role="tab" class="tab @(EffectiveTab == key ? "active" : null)" aria-selected="@(EffectiveTab == key ? "true" : "false")"
                         @onclick="() => SetTab(key)">@L[label]</button>
             }
         }
@@ -24,12 +25,12 @@
         </div>
     }
     <div class="resizer" data-resize="left" role="separator" aria-orientation="vertical" aria-label="@L["Resize the sidebar"]" tabindex="0"></div>
-    @if (Tab == "outline" && !Collapsed)
+    @if (EffectiveTab == "outline" && !Collapsed)
     {
         <Outline @ref="_outline" Query="@_query" QueryChanged="q => _query = q" CollapsedNodes="_collapsedNodes"
                  OnShow="OnShow" OnAddTab='() => SetTab("add")' />
     }
-    else
+    else if (!ReadOnly)
     {
         <Palette OnAdd="OnAdd" Collapsed="Collapsed" />
     }
@@ -37,6 +38,7 @@
 
 @code {
     [Parameter] public EventCallback<string> OnAdd { get; set; }
+    [Parameter] public bool ReadOnly { get; set; }
     [Parameter] public bool Collapsed { get; set; }
     [Parameter] public EventCallback<bool> CollapsedChanged { get; set; }
     /// <summary>Unfold for the outline without counting as the user's pick (the window size may fold it again).</summary>
@@ -46,6 +48,8 @@
     [Parameter] public EventCallback<string> TabChanged { get; set; }
     /// <summary>A node was picked in the outline: show it on the canvas.</summary>
     [Parameter] public EventCallback<string> OnShow { get; set; }
+
+    private string EffectiveTab => ReadOnly ? "outline" : Tab;
 
     private static readonly (string, string)[] Tabs = [("add", N("Add")), ("outline", N("Outline"))];
 

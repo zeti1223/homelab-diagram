@@ -24,6 +24,7 @@ public sealed class ProjectFiles(EditorState state, JsBridge js, IconService ico
 
     private void OnProjectChanged()
     {
+        if (state.InCollab) return;
         Dirty = true;
         _pending?.Cancel();
         var cts = _pending = new CancellationTokenSource();

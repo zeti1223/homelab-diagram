@@ -116,7 +116,7 @@
         {
             <button type="button" class="btn primary inv-mode" @onclick="StopEditing" title="@L["Stop editing (Esc)"]">@L["Done"]</button>
         }
-        else
+        else if (!State.ReadOnly)
         {
             <button type="button" class="btn inv-mode" @onclick="() => StartEditing()" title="@L["Change cells, add devices, delete rows"]">
                 <svg class="btn-icon shown" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h4l10-10-4-4-10 10zM13 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
@@ -644,6 +644,7 @@
     /// <summary>Into edit mode: at a row (its name cell has the keyboard), with the add row ready, or where the keyboard was.</summary>
     public void StartEditing(string? at = null, bool add = false)
     {
+        if (State.ReadOnly) return;
         _menu = null;
         _checked.Clear();
         if (at is not null)

@@ -583,8 +583,13 @@ body.kbd .canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 .choice-tag { flex: none; font-size: var(--fs-caption); font-weight: 600; color: var(--accent-text); }
 
 /* an AI assistant over MCP: its status bar entry (connected, Disconnect) and the Connect dialog's command to copy */
-.status-assistant { display: flex; gap: var(--s2); align-items: center; }
+.status-assistant, .status-collab { display: flex; gap: var(--s2); align-items: center; }
 .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.collab-peers { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.collab-peer { display: flex; gap: var(--s2); align-items: center; font-size: var(--fs-body); }
+.check-row { display: flex; gap: var(--s2); align-items: flex-start; font-size: var(--fs-caption); color: var(--text-muted); cursor: pointer; }
+.check-row input { margin-top: 2px; flex: none; }
+.modal-actions { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s2); }
 .command-row { display: flex; gap: var(--s2); align-items: flex-start; }
 .command {
     flex: 1; min-width: 0; padding: var(--s2) var(--s3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md);

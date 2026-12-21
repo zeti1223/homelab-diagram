@@ -14,7 +14,7 @@
     </div>
     @* a new key for another item: the panel starts at its top instead of keeping the last item's scroll position *@
     <div class="panel-scroll" role="tabpanel" @key="ScrollKey">
-        @if (Tab == "selection" && State.InInventory && !State.InventoryEditing)
+        @if (Tab == "selection" && (State.ReadOnly || (State.InInventory && !State.InventoryEditing)))
         {
             @* the inventory's view mode: the selected row to read, not its form *@
             @if (State.Selection.Single is { } rowId && State.InventoryRows.Any(r => r.Id == rowId))

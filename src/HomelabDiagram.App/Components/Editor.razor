@@ -6,6 +6,7 @@
 @inject JsBridge Js
 @inject IconService Icons
 @inject McpBridge Mcp
+@inject CollabService Collab
 @implements IDisposable
 
 @if (!_ready)
@@ -46,14 +47,17 @@
             </button>
         </div>
         <div class="tool-group">
-            <button type="button" class="btn ghost collapsible" @onclick="NewProject" title="@L["Start a new, empty diagram"]" aria-label="@L["New diagram"]">
-                <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13.5 3.5V9H19M12 11.5v6M9 14.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                <span class="btn-label">@L["New diagram"]</span>
-            </button>
-            <button type="button" class="btn ghost collapsible" @onclick="Open" title="@L["Open a .homelab.json file (Ctrl+O)"]" aria-label="@L["Open file…"]">
-                <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-                <span class="btn-label">@L["Open file…"]</span>
-            </button>
+            @if (!State.ReadOnly)
+            {
+                <button type="button" class="btn ghost collapsible" @onclick="NewProject" title="@L["Start a new, empty diagram"]" aria-label="@L["New diagram"]">
+                    <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM13.5 3.5V9H19M12 11.5v6M9 14.5h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span class="btn-label">@L["New diagram"]</span>
+                </button>
+                <button type="button" class="btn ghost collapsible" @onclick="Open" title="@L["Open a .homelab.json file (Ctrl+O)"]" aria-label="@L["Open file…"]">
+                    <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                    <span class="btn-label">@L["Open file…"]</span>
+                </button>
+            }
             <button type="button" class="btn ghost collapsible" @onclick="Save" title="@L["Save the project file (Ctrl+S)"]" aria-label="@L["Save file"]">
                 <svg class="btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span class="btn-label">@L["Save file"]</span>
@@ -68,18 +72,24 @@
                     <div class="menu-backdrop fixed" @onclick="() => _more = false"></div>
                     <div class="context-menu dropdown" role="menu" @onkeydown="MoreKey">
                         <div class="menu-head">@L["File"]</div>
-                        <button type="button" role="menuitem" class="menu-item" @onclick="() => More(() => LoadExample(ProjectFiles.Example))"><span>@L["Load example lab"]</span></button>
-                        <button type="button" role="menuitem" class="menu-item" @onclick="() => More(() => LoadExample(ProjectFiles.SmallLab))"><span>@L["Load small lab"]</span></button>
-                        <button type="button" role="menuitem" class="menu-item" @onclick="() => More(ImportDeviceList)"><span>@L["Import a device list (CSV or JSON)…"]</span></button>
+                        @if (!State.ReadOnly)
+                        {
+                            <button type="button" role="menuitem" class="menu-item" @onclick="() => More(() => LoadExample(ProjectFiles.Example))"><span>@L["Load example lab"]</span></button>
+                            <button type="button" role="menuitem" class="menu-item" @onclick="() => More(() => LoadExample(ProjectFiles.SmallLab))"><span>@L["Load small lab"]</span></button>
+                            <button type="button" role="menuitem" class="menu-item" @onclick="() => More(ImportDeviceList)"><span>@L["Import a device list (CSV or JSON)…"]</span></button>
+                        }
                         <button type="button" role="menuitem" class="menu-item" @onclick="() => More(DownloadSchema)"><span>@L["Download the file format (JSON Schema)"]</span></button>
                         <div class="menu-sep" role="separator"></div>
                         <div class="menu-head">@L["For AI tools"]</div>
                         <button type="button" role="menuitem" class="menu-item" @onclick="() => More(CopyProject)"><span>@L["Copy project as JSON"]</span></button>
-                        <button type="button" role="menuitem" class="menu-item" @onclick="() => More(PasteProject)"><span>@L["Open project from clipboard"]</span></button>
-                        <div class="menu-sep" role="separator"></div>
-                        <div class="menu-head">@L["Arrange"]</div>
-                        <button type="button" role="menuitem" class="menu-item" @onclick="() => More(ArrangeAll)"><span>@L["Arrange everything automatically"]</span></button>
-                        <button type="button" role="menuitem" class="menu-item" disabled="@(!State.Project.Links.Any(c => c.Manual))" @onclick="() => More(ResetRoutes)"><span>@L["Reset all link routes"]</span></button>
+                        @if (!State.ReadOnly)
+                        {
+                            <button type="button" role="menuitem" class="menu-item" @onclick="() => More(PasteProject)"><span>@L["Open project from clipboard"]</span></button>
+                            <div class="menu-sep" role="separator"></div>
+                            <div class="menu-head">@L["Arrange"]</div>
+                            <button type="button" role="menuitem" class="menu-item" @onclick="() => More(ArrangeAll)"><span>@L["Arrange everything automatically"]</span></button>
+                            <button type="button" role="menuitem" class="menu-item" disabled="@(!State.Project.Links.Any(c => c.Manual))" @onclick="() => More(ResetRoutes)"><span>@L["Reset all link routes"]</span></button>
+                        }
                         <div class="menu-sep" role="separator"></div>
                         <button type="button" role="menuitem" class="menu-item" @onclick="() => More(() => { _keys = true; return Task.CompletedTask; })"><span>@L["Keyboard and mouse"]</span><kbd>?</kbd></button>
                         @* about this build: its version, and the way to the other one (a new tab, so nothing here is left behind) *@
@@ -93,16 +103,19 @@
                 }
             </div>
         </div>
-        <div class="tool-group">
-            <button type="button" class="btn ghost icon-only" disabled="@(!State.History.CanUndo)" @onclick="State.Undo"
-                    title="@(State.History.UndoLabel is { } u ? L["Undo {0} (Ctrl+Z)", L[u, State.History.UndoArgs.ToArray<object>()]] : L["Undo (Ctrl+Z)"])" aria-label="@L["Undo"]">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <button type="button" class="btn ghost icon-only" disabled="@(!State.History.CanRedo)" @onclick="State.Redo"
-                    title="@(State.History.RedoLabel is { } r ? L["Redo {0} (Ctrl+Shift+Z)", L[r, State.History.RedoArgs.ToArray<object>()]] : L["Redo (Ctrl+Shift+Z)"])" aria-label="@L["Redo"]">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-        </div>
+        @if (!State.ReadOnly)
+        {
+            <div class="tool-group">
+                <button type="button" class="btn ghost icon-only" disabled="@(!State.CanUndo)" @onclick="State.Undo"
+                        title="@(State.UndoLabel is { } u ? L["Undo {0} (Ctrl+Z)", State.UndoArgs.Count > 0 ? L[u, State.UndoArgs.ToArray<object>()] : L[u]] : L["Undo (Ctrl+Z)"])" aria-label="@L["Undo"]">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" class="btn ghost icon-only" disabled="@(!State.CanRedo)" @onclick="State.Redo"
+                        title="@(State.RedoLabel is { } r ? L["Redo {0} (Ctrl+Shift+Z)", State.RedoArgs.Count > 0 ? L[r, State.RedoArgs.ToArray<object>()] : L[r]] : L["Redo (Ctrl+Shift+Z)"])" aria-label="@L["Redo"]">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+            </div>
+        }
         @if (!State.InInventory)
         {
         <div class="tool-group">
@@ -120,6 +133,13 @@
         </label>
         }
         <div class="spacer"></div>
+        @if (Collab.Enabled)
+        {
+            <button type="button" class="btn ghost" @onclick="() => _collab = true"
+                    title="@(Collab.CanEdit ? L["Editing is unlocked; click to lock"] : L["Enter the secret code to edit this diagram"])">
+                @(Collab.CanEdit ? L["Editing unlocked"] : L["Unlock editing"])
+            </button>
+        }
         <button type="button" class="btn ghost icon-only" aria-pressed="@(RightHidden ? "false" : "true")"
                 title="@(RightHidden ? L["Show the properties panel"] : L["Hide the properties panel"])"
                 aria-label="@(RightHidden ? L["Show the properties panel"] : L["Hide the properties panel"])" @onclick="ToggleRight">
@@ -137,7 +157,7 @@
         }
     </header>
 
-    <LeftSidebar @ref="_sidebar" OnAdd="AddFromPalette" Collapsed="_leftCollapsed" CollapsedChanged="SetLeftCollapsed"
+    <LeftSidebar @ref="_sidebar" OnAdd="AddFromPalette" ReadOnly="State.ReadOnly" Collapsed="_leftCollapsed" CollapsedChanged="SetLeftCollapsed"
                  ExpandForSearch="ExpandForSearch" Tab="@_leftTab" TabChanged="SetLeftTab" OnShow="ShowNode" />
     @* why a clicked palette item could not be added, next to the item *@
     <div class="hint-layer" role="status" aria-live="polite">
@@ -169,7 +189,7 @@
         {
             <span class="status-ok" role="status">
                 @info
-                @if (State.InfoUndoable && State.History.CanUndo)
+                @if (State.InfoUndoable && State.CanUndo)
                 {
                     <button type="button" class="link-btn" @onclick="State.Undo">@L["Undo"]</button>
                 }
@@ -180,6 +200,20 @@
             <span class="muted">@StatusText</span>
         }
         <span class="spacer"></span>
+        @if (Collab.Enabled)
+        {
+            @if (Collab.CanEdit)
+            {
+                <span class="status-collab">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <button type="button" class="link-btn" @onclick="() => _collab = true">@L["Editing unlocked"]</button>
+                </span>
+            }
+            else
+            {
+                <button type="button" class="link-btn" @onclick="() => _collab = true" title="@L["Enter the secret code to edit this diagram"]">@L["Viewer mode · Unlock"]</button>
+            }
+        }
         @* an AI assistant over MCP (the local server, or a hosted one with a token): connect it, or see that it is in and end that *@
         @if (Mcp.Enabled)
         {
@@ -208,6 +242,7 @@
 <ExportDialog @bind-Open="_export" />
 <ConfirmDialog @ref="_confirm" />
 <AssistantDialog @bind-Open="_assistant" />
+<CollabDialog @bind-Open="_collab" />
 @* the assistant's first call asks here; a dialog of its own, so it never answers a question the editor is asking. After the
    Connect dialog, so it shows on top of it: that is open while the user sets the assistant up *@
 <ConfirmDialog @ref="_consent" />
@@ -227,7 +262,7 @@
     /// <summary>Left sidebar tab: "add" (palette) or "outline".</summary>
     private string _leftTab = "add";
     private ConfirmDialog? _confirm, _consent;
-    private bool _assistant;
+    private bool _assistant, _collab;
     private double _zoom = 0.6;
     private bool _export;
     private bool _serverDown;
@@ -252,7 +287,7 @@
         State.Changed += Refresh;
         Files.StatusChanged += Refresh;
         Files.Start();
-        if (!await Files.RestoreAsync())
+        if (!await Collab.StartAsync() && !await Files.RestoreAsync())
         {
             Files.New();
             // the preview's first start: the release's diagram can open here as a copy
@@ -284,6 +319,7 @@
         Mcp.Changed += Refresh;
         Mcp.Added += ShowAdded;
         await Mcp.StartAsync();
+        Collab.Changed += Refresh;
         var panels = await Js.Invoke<PanelState>("initPanels", _editorEl, _ref);
         (_leftPick, _leftPickTight, _rightPick) = (panels.LeftCollapsed, panels.LeftCollapsedTight, panels.RightCollapsed);
         FitPanels(panels.Width, panels.Left, panels.Right);
@@ -323,6 +359,7 @@
         Files.StatusChanged -= Refresh;
         Mcp.Changed -= Refresh;
         Mcp.Added -= ShowAdded;
+        Collab.Changed -= Refresh;
         _ref?.Dispose();
     }
 
@@ -418,6 +455,7 @@
         if (!await ConfirmDiscardAsync(N("Opening a project from the clipboard"))) return;
         State.Load(p, null);
         await Icons.FetchMissingAsync();
+        if (Collab.Enabled && Collab.CanEdit) await Collab.ReplaceDiagramAsync(State.Project);
         await Task.Delay(30);
         await FitCanvas();
     }
@@ -456,6 +494,7 @@
     {
         if (!await ConfirmDiscardAsync(N("Starting a new diagram"))) return;
         Files.New();
+        if (Collab.Enabled && Collab.CanEdit) await Collab.ReplaceDiagramAsync(State.Project);
         await Task.Delay(30);
         await FitCanvas();
     }
@@ -465,6 +504,7 @@
         if (!await ConfirmDiscardAsync(N("Opening another file"))) return;
         if (await Files.OpenAsync() is not null)
         {
+            if (Collab.Enabled && Collab.CanEdit) await Collab.ReplaceDiagramAsync(State.Project);
             _importReport = Files.ImportWarnings.Count > 0;
             if (_canvas is not null)
             {
@@ -482,6 +522,7 @@
         try
         {
             await Files.LoadExampleAsync(file);
+            if (Collab.Enabled && Collab.CanEdit) await Collab.ReplaceDiagramAsync(State.Project);
         }
         catch (Exception e)
         {
@@ -688,6 +729,7 @@
         if (_deviceListResult?.Command is not { } cmd) return;
         var before = State.Project.Nodes.Select(n => n.Id).ToHashSet();
         if (!State.Dispatch(cmd).Ok) return;
+        if (Collab.Enabled && Collab.CanEdit) await Collab.ReplaceDiagramAsync(State.Project);
         State.Notify(L["Imported {0}: {1} updated, {2} added.", _deviceListFile ?? "", _deviceListResult.Updated, _deviceListResult.Added], undoable: true);
         _deviceListResult = null;
         // the result in sight: when an added card is outside the view, the diagram is fitted

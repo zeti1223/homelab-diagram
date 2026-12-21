@@ -51,6 +51,19 @@ public sealed class CollabRoom(Project initial)
         lock (_gate) return (ProjectJson.Serialize(_project), _rev);
     }
 
+    /// <summary>Replace the room's diagram (e.g. an unlocked editor loading a file) and advance <see cref="Rev"/>.</summary>
+    public long Reset(Project project)
+    {
+        long rev;
+        lock (_gate)
+        {
+            _project = project;
+            rev = ++_rev;
+        }
+        Changed?.Invoke(project, rev);
+        return rev;
+    }
+
     /// <summary>Let an editor in (again, when it reconnects under the same id); null when the room is full.</summary>
     public Peer? Join(string clientId, string name)
     {

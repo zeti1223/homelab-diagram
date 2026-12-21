@@ -1,0 +1,79 @@
+@using HomelabDiagram.App.Services
+@inject CollabService Collab
+@implements IDisposable
+
+@if (Open)
+{
+    <div class="modal-backdrop" @onclick="Close">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="collab-title" @onclick:stopPropagation="true">
+            <header class="modal-head">
+                <h2 id="collab-title">@(Collab.CanEdit ? L["Editing unlocked"] : L["Unlock editing"])</h2>
+                <button type="button" class="icon-btn" data-close aria-label="@L["Close"]" @onclick="Close">×</button>
+            </header>
+            <div class="modal-body">
+                @if (Collab.CanEdit)
+                {
+                    <p>@L["You can edit this diagram. Every change is saved on the server and shown to everyone viewing this page."]</p>
+                    <div class="modal-actions">
+                        <button type="button" class="btn" @onclick="Lock">@L["Lock (viewer mode)"]</button>
+                        <button type="button" class="btn primary" @onclick="Close">@L["Done"]</button>
+                    </div>
+                }
+                else
+                {
+                    <p>@L["This diagram is in read-only viewer mode. Enter the secret code to make changes."]</p>
+                    <form @onsubmit="Unlock">
+                        <div class="field">
+                            <label for="collab-token">@L["Secret code"]</label>
+                            <input id="collab-token" type="password" autocomplete="off" spellcheck="false"
+                                   @bind="_token" @bind:event="oninput"
+                                   aria-invalid="@(Collab.Error is not null ? "true" : "false")" />
+                        </div>
+                        @if (Collab.Error is { } err)
+                        {
+                            <p class="field-error" role="alert">@err</p>
+                        }
+                        <div class="modal-actions">
+                            <button type="button" class="btn" @onclick="Close">@L["Cancel"]</button>
+                            <button type="submit" class="btn primary" disabled="@(Collab.Unlocking || string.IsNullOrWhiteSpace(_token))">@L["Unlock"]</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    private string _token = "";
+
+    protected override void OnInitialized() => Collab.Changed += Refresh;
+    public void Dispose() => Collab.Changed -= Refresh;
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private async Task Unlock()
+    {
+        if (Collab.Unlocking || string.IsNullOrWhiteSpace(_token)) return;
+        if (await Collab.UnlockAsync(_token))
+        {
+            _token = "";
+            await OpenChanged.InvokeAsync(false);
+        }
+    }
+
+    private async Task Lock()
+    {
+        await Collab.LockAsync();
+        await OpenChanged.InvokeAsync(false);
+    }
+
+    private async Task Close()
+    {
+        _token = "";
+        await OpenChanged.InvokeAsync(false);
+    }
+}

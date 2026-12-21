@@ -205,6 +205,23 @@ public partial class Canvas
         _corner = null;
         _tile = null;
         _tileDrop = null;
+        if (State.ReadOnly)
+        {
+            if (cableId is not null && State.Project.FindLink(cableId) is not null)
+            {
+                State.SelectCable(cableId);
+                return;
+            }
+            var roNode = NodeAt(p);
+            if (roNode is null)
+            {
+                if (!add) State.ClearSelection();
+                return;
+            }
+            var roRegion = RegionAt(roNode, p);
+            State.SelectNode(roRegion?.Id ?? roNode.Node.Id, add);
+            return;
+        }
         if (handle is not null && (handle.StartsWith("corner:") || handle.StartsWith("end:") || handle.StartsWith("bundle:")) && State.Selection.Cable is { } selCable)
         {
             StartRoute(selCable, handle);
@@ -471,6 +488,17 @@ public partial class Canvas
     public bool OnKey(string key, bool ctrl, bool shift)
     {
         if (ShellKey?.Invoke(key, ctrl, shift) == true) return true;
+        if (State.ReadOnly)
+        {
+            switch (key)
+            {
+                case "Escape": State.ClearSelection(); return true;
+                case "c" or "C" when ctrl && !shift && Active: _ = InvokeAsync(CopyAsync); return State.Selection.Nodes.Count > 0;
+                case "a" or "A" when ctrl && Active: SelectAll(); return true;
+                case "0" when ctrl && Active: _ = FitAsync(); return true;
+            }
+            return false;
+        }
         if (!Active)
         {
             switch (key)
