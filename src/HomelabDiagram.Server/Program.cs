@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
 using HomelabDiagram.Server;
+using HomelabDiagram.Server.Collab;
 using HomelabDiagram.Server.Mcp;
 
 // Homelab Diagram server: serves the editor (Blazor WebAssembly) and, in local mode, stops itself
@@ -12,6 +13,8 @@ using HomelabDiagram.Server.Mcp;
 //   --port <n>       fixed port
 //   --no-browser     don't open the browser (local mode)
 // MCP at /mcp (AI assistants drive the open tab, Server/Mcp): on in local mode; hosted only with HOMELAB_MCP_TOKEN set.
+// Shared editing at /ws/collab (several people on one diagram, Server/Collab): hosted only, with HOMELAB_COLLAB_TOKEN set;
+//   the diagrams are kept in HOMELAB_DATA_DIR (default ./data).
 //   --mcp-stdio [--url <mcp url>]   no server: MCP on stdin/stdout for Claude Desktop, relayed to the running editor's /mcp
 //                                   (default http://127.0.0.1:4780/mcp; the token from HOMELAB_MCP_TOKEN)
 
@@ -74,14 +77,17 @@ builder.Services.AddSingleton(sp => new TabTracker(sp.GetRequiredService<TimePro
     () => sp.GetRequiredService<IHostApplicationLifetime>().StopApplication()));
 var mcp = new McpSettings(hosted, McpSettings.TokenFrom(builder.Configuration), url, version);
 builder.Services.AddHomelabMcp(mcp);
+var collab = CollabSettings.From(builder.Configuration, hosted);
+builder.Services.AddHomelabCollab(collab);
 
 var app = builder.Build();
 
 app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
 app.MapStaticAssets();
 app.MapGet("/api/ping", () => Results.Ok(new { app = "homelab-diagram", version }));
-app.MapGet("/api/config", () => Results.Ok(new { mode = hosted ? "hosted" : "local", version, mcp = mcp.Enabled }));
+app.MapGet("/api/config", () => Results.Ok(new { mode = hosted ? "hosted" : "local", version, mcp = mcp.Enabled, collab = collab.Enabled }));
 app.MapHomelabMcp(mcp);
+app.MapHomelabCollab(collab);
 
 app.Map("/ws/lifetime", async (HttpContext ctx, TabTracker tabs) =>
 {

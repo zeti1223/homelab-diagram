@@ -45,6 +45,7 @@ namespace HomelabDiagram.Core.Commands;
 [JsonDerivedType(typeof(RemoveIcon), "removeIcon")]
 [JsonDerivedType(typeof(SetThemeColors), "setThemeColors")]
 [JsonDerivedType(typeof(Batch), "batch")]
+[JsonDerivedType(typeof(RestorePatch), "restorePatch")]
 public abstract record Command
 {
     /// <summary>Short text for the undo menu: a fixed English text, translated by the UI; {0}, {1}… stand for <see cref="LabelArgs"/>.</summary>
