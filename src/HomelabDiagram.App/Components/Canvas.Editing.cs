@@ -41,6 +41,7 @@ public partial class Canvas
     [JSInvokable]
     public Task OnDoubleClick(double x, double y, string? cableId, string? handle)
     {
+        if (State.ReadOnly) return Task.CompletedTask;
         // a double-click on a corner of the selected cable removes it
         if (CornerHandle(handle) is { } k)
         {
@@ -149,6 +150,7 @@ public partial class Canvas
     [JSInvokable]
     public void OnContextMenu(double x, double y, double lx, double ly, string? cableId, string? handle)
     {
+        if (State.ReadOnly) return;
         var p = new Pt(x, y);
         var items = new List<MenuItem?>();
         string? head = null;

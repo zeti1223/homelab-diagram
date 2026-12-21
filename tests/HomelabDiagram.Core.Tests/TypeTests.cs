@@ -11,7 +11,10 @@ public class TypeTests
 
     private static readonly CustomPortType HdmiPort = new()
     {
-        Id = "hdmi-port", Name = "HDMI", Width = JackWidth.Wide, Link = "hdmi",
+        Id = "hdmi-port",
+        Name = "HDMI",
+        Width = JackWidth.Wide,
+        Link = "hdmi",
         Svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 12'><path d='M1 1h26v6l-4 4H5L1 7z' fill='currentColor'/></svg>",
     };
 

@@ -23,10 +23,13 @@
             <svg class="btn-icon shown" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></g></svg>
             @L["Show in diagram"]
         </button>
-        <button type="button" class="btn small" @onclick="() => OnEdit.InvokeAsync(r.Id)" title="@L["Edit the list, starting at this row"]">
-            <svg class="btn-icon shown" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h4l10-10-4-4-10 10zM13 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-            @L["Edit"]
-        </button>
+        @if (!State.ReadOnly)
+        {
+            <button type="button" class="btn small" @onclick="() => OnEdit.InvokeAsync(r.Id)" title="@L["Edit the list, starting at this row"]">
+                <svg class="btn-icon shown" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5h4l10-10-4-4-10 10zM13 7l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+                @L["Edit"]
+            </button>
+        }
         <button type="button" class="btn small" disabled="@(r.Ip is null)" @onclick="CopyIp"
                 title="@(r.Ip is null ? L["It has no IP address"] : L["Copy {0}", r.Ip])">@L["Copy IP"]</button>
     </div>

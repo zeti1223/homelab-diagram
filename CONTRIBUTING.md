@@ -67,6 +67,16 @@ An AI assistant connects to the server at `/mcp` (Streamable HTTP, stateless) an
 - **Tests:** `tests/HomelabDiagram.Core.Tests/Mcp*Tests.cs` for the tools; `McpServerTests.cs` and `McpBridgeTests.cs` in `tests/HomelabDiagram.Server.Tests/` for the server and the tab's end.
 - **Try it by hand:** start the server (`dotnet run --project src/HomelabDiagram.Server -- --port 4799 --no-browser`), open `http://127.0.0.1:4799` and connect any MCP client to `http://127.0.0.1:4799/mcp`: Claude Code (`claude mcp add --transport http homelab-diagram-dev http://127.0.0.1:4799/mcp`), the MCP Inspector (`npx @modelcontextprotocol/inspector`, transport Streamable HTTP, through its proxy: the server refuses requests that carry another site's Origin), or a few lines with the official Python `mcp` package. Click **Allow** in the tab on the first call. With `--hosted` and `HOMELAB_MCP_TOKEN` set, send the token as `Authorization: Bearer <token>`.
 
+## Shared diagram (viewer mode & secret-code unlock)
+
+On a hosted server (`--hosted` with `HOMELAB_EDIT_TOKEN` or `HOMELAB_COLLAB_TOKEN` set, minimum 16 characters), all visitors load the same server-stored diagram in read-only viewer mode and can unlock editing with the secret code.
+
+| Where | What |
+|---|---|
+| `src/HomelabDiagram.Core/Collab/` | `CollabMessages.cs`: wire protocol (`/ws/collab`). `CollabRoom.cs` and `CollabHub.cs`: authoritative diagram state and command ordering. `CollabSession.cs`: client-side sync and per-user undo (`RestorePatch` + `ProjectDiff`). |
+| `src/HomelabDiagram.Server/Collab/` | `CollabEndpoint.cs`: `GET /api/diagram`, `POST /api/diagram/unlock`, `PUT /api/diagram`, and `/ws/collab` WebSocket endpoint (viewers without token, editors with token). `CollabStore.cs`: saves `diagram.homelab.json` in `HOMELAB_DATA_DIR`. |
+| `src/HomelabDiagram.App` | `Services/CollabService.cs` + `Services/EditorState.cs`: `ReadOnly` viewer gating, server sync, and unlock/lock flow. `wwwroot/js/editor.js` (`collab*`), `Components/CollabDialog.razor`, `Components/Editor.razor`, `Components/Canvas.razor.cs`. |
+
 ## Translations
 
 All UI texts are in `src/HomelabDiagram.App/Resources/Strings.resx`. The English text is the key.

@@ -139,7 +139,10 @@ public sealed record TemplateFile
         }
         return new(new TemplateFile
         {
-            SchemaVersion = version.Value, Templates = templates.ToImmutable(), LinkTypes = linkTypes.ToImmutable(), PortTypes = portTypes.ToImmutable(),
+            SchemaVersion = version.Value,
+            Templates = templates.ToImmutable(),
+            LinkTypes = linkTypes.ToImmutable(),
+            PortTypes = portTypes.ToImmutable(),
         }, problems.ToImmutable());
     }
 

@@ -107,6 +107,14 @@ public static class ProjectJson
         (JsonObject)JsonSerializer.SerializeToNode(r, ProjectJsonContext.Default.Redaction)!;
     public static Redaction RedactionFromJson(JsonObject o) => o.Deserialize(ProjectJsonContext.Default.Redaction)!;
 
+    /// <summary>The project as a JSON object, as in the file (used to compare and patch projects by entity).</summary>
+    public static JsonObject ToNode(Project p) =>
+        (JsonObject)JsonSerializer.SerializeToNode(p, ProjectJsonContext.Default.Project)!;
+
+    /// <summary>A project from <see cref="ToNode"/>'s output; no migration (the object is already of the current format).</summary>
+    public static Project FromNode(JsonObject o) =>
+        o.Deserialize(ProjectJsonContext.Default.Project) ?? throw new JsonException("empty project");
+
     /// <summary>Shallow merge: each property in <paramref name="patch"/> replaces the target's; JSON null removes it.</summary>
     public static JsonObject Merge(JsonObject target, JsonObject patch)
     {

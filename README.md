@@ -187,6 +187,20 @@ docker run -d --name homelab-diagram -p 8080:8080 -e HOMELAB_MCP_TOKEN=paste-you
 
 With Compose, put `HOMELAB_MCP_TOKEN: "<your token>"` under `environment:`. The log then says `MCP at /mcp with the token`. Clients send the token as a header: `claude mcp add --transport http homelab-diagram https://diagram.example.com/mcp --header "Authorization: Bearer <your token>"`; for Claude Desktop, `--url` is the server's address and `"env": { "HOMELAB_MCP_TOKEN": "<your token>" }` goes next to `args`. Each browser enters the token once in **Connect an assistant** before its tab takes calls. The token is the same for everyone who has it, so this is for a server you use alone or share with people you trust. Behind a reverse proxy, the tab talks to the server over a WebSocket: Caddy and Traefik pass it on, in Nginx Proxy Manager turn on **Websockets Support**.
 
+## Shared diagram (viewer mode & secret-code editing on a hosted server)
+
+On a hosted server or Docker, you can host a single shared diagram so anyone visiting the address sees it in read-only **viewer mode**, and only people with the secret code can unlock editing. It is off unless you set a secret code of at least 16 characters in `HOMELAB_EDIT_TOKEN` (or `HOMELAB_COLLAB_TOKEN`). The diagram is saved as `diagram.homelab.json` in `HOMELAB_DATA_DIR` (default `./data`):
+
+```bash
+docker run -d --name homelab-diagram -p 8080:8080 \
+  -e HOMELAB_EDIT_TOKEN=paste-your-secret-code-here \
+  -v homelab-data:/app/data \
+  -e HOMELAB_DATA_DIR=/app/data \
+  --restart unless-stopped ghcr.io/goblinmine/homelab-diagram:latest
+```
+
+Visitors see the diagram immediately without entering a token, and receive live updates over `/ws/collab`. Click **Unlock editing** in the toolbar (or **Viewer mode · Unlock** in the status bar) and enter the secret code to edit and save changes to the server. Behind a reverse proxy, enable WebSocket support for `/ws/collab`.
+
 ## Your data stays with you
 
 - The editor runs in your browser, also on the online version. Your diagram is autosaved in the browser and in the `.homelab.json` files you save; it is not uploaded anywhere.

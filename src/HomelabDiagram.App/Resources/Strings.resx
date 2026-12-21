@@ -825,6 +825,9 @@
   <data name="Could not open {0}: {1}" xml:space="preserve">
     <value>Could not open {0}: {1}</value>
   </data>
+  <data name="Could not reach the server." xml:space="preserve">
+    <value>Could not reach the server.</value>
+  </data>
   <data name="Could not read the &quot;{0}&quot; section: expected a list of networks with key, name and subnet." xml:space="preserve">
     <value>Could not read the "{0}" section: expected a list of networks with key, name and subnet.</value>
   </data>
@@ -1158,6 +1161,12 @@
   <data name="Editing" xml:space="preserve">
     <value>Editing</value>
   </data>
+  <data name="Editing is unlocked; click to lock" xml:space="preserve">
+    <value>Editing is unlocked; click to lock</value>
+  </data>
+  <data name="Editing unlocked" xml:space="preserve">
+    <value>Editing unlocked</value>
+  </data>
   <data name="Editor" xml:space="preserve">
     <value>Editor</value>
   </data>
@@ -1175,6 +1184,9 @@
   </data>
   <data name="Enter adds it and starts the next one; network and “connected to” stay for the next." xml:space="preserve">
     <value>Enter adds it and starts the next one; network and “connected to” stay for the next.</value>
+  </data>
+  <data name="Enter the secret code to edit this diagram" xml:space="preserve">
+    <value>Enter the secret code to edit this diagram</value>
   </data>
   <data name="Entry {0} in the link types is not a link type." xml:space="preserve">
     <value>Entry {0} in the link types is not a link type.</value>
@@ -1793,6 +1805,9 @@
   </data>
   <data name="Lock" xml:space="preserve">
     <value>Lock</value>
+  </data>
+  <data name="Lock (viewer mode)" xml:space="preserve">
+    <value>Lock (viewer mode)</value>
   </data>
   <data name="Lock it in place on the canvas (Ctrl+Shift+L)" xml:space="preserve">
     <value>Lock it in place on the canvas (Ctrl+Shift+L)</value>
@@ -2790,6 +2805,9 @@
   <data name="Secondary text" xml:space="preserve">
     <value>Secondary text</value>
   </data>
+  <data name="Secret code" xml:space="preserve">
+    <value>Secret code</value>
+  </data>
   <data name="Select a device first, or drag the zone onto one." xml:space="preserve">
     <value>Select a device first, or drag the zone onto one.</value>
   </data>
@@ -3291,6 +3309,9 @@
   <data name="This diagram has changes that are not saved to a file. {0} replaces it. Your browser keeps only the latest diagram." xml:space="preserve">
     <value>This diagram has changes that are not saved to a file. {0} replaces it. Your browser keeps only the latest diagram.</value>
   </data>
+  <data name="This diagram is in read-only viewer mode. Enter the secret code to make changes." xml:space="preserve">
+    <value>This diagram is in read-only viewer mode. Enter the secret code to make changes.</value>
+  </data>
   <data name="This file is not an image the editor can read." xml:space="preserve">
     <value>This file is not an image the editor can read.</value>
   </data>
@@ -3402,6 +3423,12 @@
   <data name="Unlock" xml:space="preserve">
     <value>Unlock</value>
   </data>
+  <data name="Unlock editing" xml:space="preserve">
+    <value>Unlock editing</value>
+  </data>
+  <data name="Unlock editing to make changes." xml:space="preserve">
+    <value>Unlock editing to make changes.</value>
+  </data>
   <data name="Unlock it, so it can be moved on the canvas again (Ctrl+Shift+L)" xml:space="preserve">
     <value>Unlock it, so it can be moved on the canvas again (Ctrl+Shift+L)</value>
   </data>
@@ -3495,6 +3522,9 @@
   <data name="View" xml:space="preserve">
     <value>View</value>
   </data>
+  <data name="Viewer mode · Unlock" xml:space="preserve">
+    <value>Viewer mode · Unlock</value>
+  </data>
   <data name="Virtual machine (VM)" xml:space="preserve">
     <value>Virtual machine (VM)</value>
   </data>
@@ -3542,6 +3572,12 @@
   </data>
   <data name="Write the network part like {0}" xml:space="preserve">
     <value>Write the network part like {0}</value>
+  </data>
+  <data name="Wrong secret code." xml:space="preserve">
+    <value>Wrong secret code.</value>
+  </data>
+  <data name="You can edit this diagram. Every change is saved on the server and shown to everyone viewing this page." xml:space="preserve">
+    <value>You can edit this diagram. Every change is saved on the server and shown to everyone viewing this page.</value>
   </data>
   <data name="Your diagram “{0}” is in the release version. The preview keeps its diagrams separately, so the original stays as it is." xml:space="preserve">
     <value>Your diagram “{0}” is in the release version. The preview keeps its diagrams separately, so the original stays as it is.</value>

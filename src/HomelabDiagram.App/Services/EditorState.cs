@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using HomelabDiagram.Core.Collab;
 using HomelabDiagram.Core.Commands;
 using HomelabDiagram.Core.Layout;
 using HomelabDiagram.Core.Model;
@@ -24,7 +25,22 @@ public sealed class EditorState
     private static readonly ConditionalWeakTable<SvgEl, string> Markup = new();
 
     public History History { get; private set; } = new(new Project());
-    public Project Project => History.Current;
+    private CollabSession? _collab;
+    private Project? _collabPreviewBase;
+    private Project? _collabPreviewProject;
+
+    public bool InCollab => _collab is not null;
+    public bool ReadOnly { get; set; }
+    public Project Project => _collabPreviewProject ?? _collab?.Current ?? History.Current;
+    public bool InPreview => _collab is not null ? _collabPreviewBase is not null : History.InPreview;
+    public Project Base => _collab is not null ? (_collabPreviewBase ?? _collab.Current) : History.Base;
+    public bool CanUndo => _collab?.CanUndo ?? History.CanUndo;
+    public bool CanRedo => _collab?.CanRedo ?? History.CanRedo;
+    public string? UndoLabel => _collab is not null ? _collab.UndoLabel : History.UndoLabel;
+    public string? RedoLabel => _collab is not null ? _collab.RedoLabel : History.RedoLabel;
+    public IReadOnlyList<string> UndoArgs => _collab is not null ? [] : History.UndoArgs;
+    public IReadOnlyList<string> RedoArgs => _collab is not null ? [] : History.RedoArgs;
+    public event Action<CollabOp>? CollabOpReady;
     private DiagramLayout? _layout;
     /// <summary>The diagram laid out and routed. Behind the inventory it is worked out only when something asks for it (the
     /// canvas coming back), so editing the list doesn't route every link after each change.</summary>
@@ -152,6 +168,27 @@ public sealed class EditorState
 
     public CommandResult Dispatch(Command c)
     {
+        if (ReadOnly) return CommandResult.Fail(L["Unlock editing to make changes."]);
+        if (_collab is not null)
+        {
+            _collabPreviewBase = null;
+            _collabPreviewProject = null;
+            c = MakeRoom.With(Project, c, Options, CardBounds());
+            var op = _collab.Submit(c, out var error);
+            LastError = error;
+            if (op is not null)
+            {
+                CollabOpReady?.Invoke(op);
+                OnHistoryChanged();
+                return CommandResult.Success(_collab.Current);
+            }
+            if (error is not null)
+            {
+                Changed?.Invoke();
+                return CommandResult.Fail(error);
+            }
+            return CommandResult.Success(_collab.Current);
+        }
         // a card the command makes bigger pushes the cards it now covers out of the way, in the same undo step
         if (!History.InPreview)
             c = MakeRoom.With(Project, c, Options, CardBounds());
@@ -161,26 +198,154 @@ public sealed class EditorState
         return r;
     }
 
-    public CommandResult Preview(Command c) => History.Preview(c);
+    public CommandResult Preview(Command c)
+    {
+        if (ReadOnly) return CommandResult.Fail(L["Unlock editing to make changes."]);
+        if (_collab is not null)
+        {
+            _collabPreviewBase ??= _collab.Current;
+            var r = c.Apply(_collabPreviewBase);
+            if (r.Ok)
+            {
+                _collabPreviewProject = r.Project!;
+                OnHistoryChanged();
+            }
+            return r;
+        }
+        return History.Preview(c);
+    }
+
     /// <param name="makeRoom">
     /// Also make room as <see cref="Dispatch"/> does (a card dropped into an area grows its frame), in the same step. The
     /// cards' sizes are taken from the preview, so only for previews that move cards.
     /// </param>
     public CommandResult Commit(Command c, bool makeRoom = false)
     {
+        if (ReadOnly) return CommandResult.Fail(L["Unlock editing to make changes."]);
+        if (_collab is not null)
+        {
+            var start = _collabPreviewBase ?? _collab.Current;
+            _collabPreviewBase = null;
+            _collabPreviewProject = null;
+            if (makeRoom)
+                c = MakeRoom.With(start, c, Options, CardBounds());
+            var op = _collab.Submit(c, out var error);
+            LastError = error;
+            if (op is not null) CollabOpReady?.Invoke(op);
+            OnHistoryChanged();
+            return error is null ? CommandResult.Success(_collab.Current) : CommandResult.Fail(error);
+        }
         if (makeRoom)
             c = MakeRoom.With(History.Base, c, Options, CardBounds());
         var r = History.Commit(c);
         LastError = r.Error;
         return r;
     }
-    public void CancelPreview() => History.CancelPreview();
-    public void Undo() => History.Undo();
-    public void Redo() => History.Redo();
+
+    public void CancelPreview()
+    {
+        if (_collab is not null)
+        {
+            if (_collabPreviewBase is null) return;
+            _collabPreviewBase = null;
+            _collabPreviewProject = null;
+            OnHistoryChanged();
+            return;
+        }
+        History.CancelPreview();
+    }
+
+    public void Undo()
+    {
+        if (ReadOnly) return;
+        if (_collab is not null)
+        {
+            _collabPreviewBase = null;
+            _collabPreviewProject = null;
+            var op = _collab.Undo(out var error);
+            LastError = error;
+            if (op is not null) CollabOpReady?.Invoke(op);
+            if (op is not null || error is not null) OnHistoryChanged();
+            return;
+        }
+        History.Undo();
+    }
+
+    public void Redo()
+    {
+        if (ReadOnly) return;
+        if (_collab is not null)
+        {
+            _collabPreviewBase = null;
+            _collabPreviewProject = null;
+            var op = _collab.Redo(out var error);
+            LastError = error;
+            if (op is not null) CollabOpReady?.Invoke(op);
+            if (op is not null || error is not null) OnHistoryChanged();
+            return;
+        }
+        History.Redo();
+    }
+
+    public void JoinCollab(CollabSession session)
+    {
+        _collab = session;
+        _collabPreviewBase = null;
+        _collabPreviewProject = null;
+        Selection = Selection.Empty;
+        _cache.Clear();
+        OnHistoryChanged();
+    }
+
+    public void LeaveCollab()
+    {
+        if (_collab is null) return;
+        var current = _collab.Current;
+        _collab = null;
+        _collabPreviewBase = null;
+        _collabPreviewProject = null;
+        History.Changed -= OnHistoryChanged;
+        History = new History(current);
+        History.Changed += OnHistoryChanged;
+        _cache.Clear();
+        OnHistoryChanged();
+    }
+
+    public void ApplyRemoteSnapshot(Project project, long rev)
+    {
+        if (_collab is null) return;
+        _collab.Reset(project, rev);
+        _collabPreviewBase = null;
+        _collabPreviewProject = null;
+        _cache.Clear();
+        OnHistoryChanged();
+    }
+
+    public SyncResult? ApplyRemoteOp(CollabApplied applied)
+    {
+        if (_collab is null) return null;
+        var result = _collab.OnApplied(applied);
+        if (result.Kind == SyncKind.Desync) return result;
+        if (result.Errors.Count > 0) LastError = result.Errors[0];
+        if (_collabPreviewBase is null) OnHistoryChanged();
+        return result;
+    }
+
+    public SyncResult? ApplyRemoteRejected(CollabRejected rejected)
+    {
+        if (_collab is null) return null;
+        var result = _collab.OnRejected(rejected);
+        if (result.Errors.Count > 0) LastError = result.Errors[0];
+        if (_collabPreviewBase is null) OnHistoryChanged();
+        return result;
+    }
 
     /// <summary>Open a project (file, autosave, example): places unplaced nodes, clears history.</summary>
     public void Load(Project p, string? fileName = null)
     {
+        _collab = null;
+        _collabPreviewBase = null;
+        _collabPreviewProject = null;
         History.Changed -= OnHistoryChanged;
         History = new History(AutoPlace.Apply(p));
         History.Changed += OnHistoryChanged;
@@ -193,6 +358,9 @@ public sealed class EditorState
     /// <summary>Replace the project without an undo step and clear the history (used right after opening a file, e.g. to add downloaded icons).</summary>
     public void ReplaceSilently(Project p)
     {
+        _collab = null;
+        _collabPreviewBase = null;
+        _collabPreviewProject = null;
         var h = History;
         h.Changed -= OnHistoryChanged;
         History = new History(p);
